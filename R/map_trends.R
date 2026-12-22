@@ -1,0 +1,93 @@
+#' Map Mann-Kendall trends
+#'
+#' Colours each location by the trend [gRs::mann_kendall_test()] found for one
+#' analyte. The coordinates are taken from the results nested in its `data`
+#' column unless `coords` is given.
+#'
+#' A trend tested on dissolved and other results together is an error. Filter
+#' `fraction` before running the test. This is read from the `data` column, so
+#' without it the fractions cannot be checked and a warning is given.
+#'
+#' @inheritParams map_locations
+#' @param data tibble from [gRs::mann_kendall_test()].
+#' @param filter_analyte the `chem_name` to map. Only needed where `data`
+#'   holds more than one.
+#'
+#' @inherit map_locations return
+#' @export
+#'
+#' @examples
+#' gRs::gRs_data |>
+#'   gRs::mann_kendall_test() |>
+#'   map_trends(filter_analyte = "Phosphorus")
+map_trends <- function(
+  data,
+  filter_analyte = NULL,
+  coords = NULL,
+  crs = NULL,
+  labels = TRUE,
+  radius = 9,
+  style = NULL,
+  ...
+) {
+  check_columns(
+    data,
+    c("location_code", "chem_name", "trend", "p_value", "tau_statistic")
+  )
+  data <- data |>
+    with_text_codes() |>
+    filter_one_analyte(filter_analyte)
+  one_unit(data)
+
+  if (is.null(coords)) {
+    check_columns(data, "data")
+  }
+  fraction <- NULL
+  if ("data" %in% names(data)) {
+    tested <- data |>
+      dplyr::select("location_code", "data") |>
+      tidyr::unnest("data")
+    fraction <- one_fraction(tested, before = "testing for trends")
+    coords <- coords %||% tested
+  } else {
+    cli::cli_warn(c(
+      "The fractions behind these trends cannot be checked.",
+      "i" = "Keep the {.field data} column of {.fn gRs::mann_kendall_test}."
+    ))
+  }
+
+  trends <- data |>
+    dplyr::transmute(
+      .data$location_code,
+      .class = dplyr::coalesce(as.character(.data$trend), "Not calculated"),
+      .tooltip = paste0(.data$location_code, ": ", .data$.class),
+      .popup = purrr::map_chr(seq_along(.data$.class), \(i) {
+        popup_html(
+          .data$location_code[[i]],
+          popup_rows(c(
+            "Analyte" = .data$chem_name[[i]],
+            "p-value" = format_number(.data$p_value[[i]]),
+            "Kendall's tau" = format_number(.data$tau_statistic[[i]]),
+            "Samples" = pluck_text(.env$data, "n_samples", i)
+          )),
+          subtitle = .data$.class[[i]]
+        )
+      })
+    )
+
+  location_points(data, coords = coords, crs = crs) |>
+    dplyr::inner_join(trends, by = "location_code") |>
+    draw_points(
+      palette = trend_palette(),
+      hollow = "Not calculated",
+      legend_title = data$chem_name[[1]],
+      legend_subtitle = paste(
+        c(fraction, "Mann-Kendall trend"),
+        collapse = ", "
+      ),
+      labels = labels,
+      radius = radius,
+      style = style,
+      ...
+    )
+}

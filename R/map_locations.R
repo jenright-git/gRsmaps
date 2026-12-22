@@ -1,0 +1,79 @@
+#' Map sampling locations
+#'
+#' @inheritParams location_points
+#' @param colour_col optional column to colour locations by, e.g.
+#'   `monitoring_zone`. Can be given with or without quotes. Where a location
+#'   holds several values, the first is used.
+#' @param labels show the location code beside each point. Default `TRUE`.
+#' @param radius point radius in pixels.
+#' @param style basemap style. Default `NULL` uses the CARTO Positron basemap,
+#'   which needs no API key.
+#' @param ... further arguments to [mapgl::maplibre()], e.g. `height`, or
+#'   `bounds`, `center` and `zoom` to replace the default view.
+#'
+#' @returns A `maplibregl` htmlwidget. Add to it with other \pkg{mapgl}
+#'   functions, or save it with `htmlwidgets::saveWidget()`.
+#' @export
+#'
+#' @examples
+#' map_locations(gRs::gRs_data)
+#' map_locations(gRs::gRs_data, colour_col = monitoring_zone)
+map_locations <- function(
+  data,
+  colour_col = NULL,
+  coords = NULL,
+  crs = NULL,
+  labels = TRUE,
+  radius = 8,
+  style = NULL,
+  ...
+) {
+  check_columns(data, "location_code")
+  data <- with_text_codes(data)
+  points <- location_points(data, coords = coords, crs = crs)
+  colour_q <- rlang::enquo(colour_col)
+  colour_name <- if (!rlang::quo_is_null(colour_q)) rlang::as_name(colour_q)
+
+  if (is.null(colour_name)) {
+    group <- rep("Location", nrow(points))
+  } else {
+    check_columns(data, colour_name)
+    first <- match(points$location_code, data$location_code)
+    group <- as.character(data[[colour_name]][first])
+    group <- dplyr::coalesce(group, "Not recorded")
+  }
+
+  groups <- sort(unique(group))
+  if (length(groups) > length(LOCATION_COLOURS)) {
+    cli::cli_abort(
+      "{.arg colour_col} has {length(groups)} values. At most
+       {length(LOCATION_COLOURS)} can be told apart on a map."
+    )
+  }
+
+  details <- intersect(LOCATION_DETAILS, names(points))
+  values <- sf::st_drop_geometry(points)[details]
+
+  points |>
+    dplyr::mutate(
+      .class = group,
+      .tooltip = .data$location_code,
+      .popup = purrr::map_chr(seq_along(group), \(i) {
+        popup_html(
+          points$location_code[[i]],
+          popup_rows(rlang::set_names(
+            purrr::map_chr(values, \(x) as.character(x[[i]])),
+            gsub("_", " ", details)
+          ))
+        )
+      })
+    ) |>
+    draw_points(
+      palette = rlang::set_names(LOCATION_COLOURS[seq_along(groups)], groups),
+      legend_title = colour_name,
+      labels = labels,
+      radius = radius,
+      style = style,
+      ...
+    )
+}
