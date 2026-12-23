@@ -17,3 +17,5 @@ Functions should be layerable, so a basic function call can be added to or modif
 
 Work on main, unless implementing a breaking change or doing experimental work in which case create a branch.
 Don't commit anything unless specifically instructed.
+
+ALWAYS review existing functions in dependant packages such as mapgl and gRs so the existing functions can be implemented before writing any custom code. Often functions already exist, particularly in mapgl.
