@@ -13,3 +13,7 @@ Don't over comment on code. Keep comments simple and concise.
 Functions should be consistent in structue and naming, wherever possible, with gRs and other packages of mine (AEQuIS, esdatr, DPE etc.)
 
 Functions should be layerable, so a basic function call can be added to or modified with additional mapgl calls.
+
+
+Work on main, unless implementing a breaking change or doing experimental work in which case create a branch.
+Don't commit anything unless specifically instructed.
