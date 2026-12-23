@@ -48,11 +48,12 @@ trend_chart <- function(series, unit, label) {
 
   svg <- c(
     CHART_STYLE,
+    # A margin on the chart itself would cut it off in screenshots.
     paste0(
-      "<svg role='img' aria-label='",
+      "<div style='margin:4px 0'><svg role='img' aria-label='",
       htmltools::htmlEscape(label, attribute = TRUE),
       "' width='", CHART_WIDTH, "' height='", CHART_HEIGHT,
-      "' style='display:block;margin:4px 0' font-size='10' fill='#666666'>"
+      "' style='display:block' font-size='10' fill='#666666'>"
     ),
     paste0("<text x='0' y='9'>", htmltools::htmlEscape(unit), "</text>"),
     paste0(
@@ -81,7 +82,7 @@ trend_chart <- function(series, unit, label) {
       "' stroke='", dplyr::if_else(detected, "#ffffff", CHART_COLOUR),
       "' stroke-width='", dplyr::if_else(detected, 1, 1.5), "'/></g>"
     ),
-    "</svg>"
+    "</svg></div>"
   )
 
   notes <- c(
