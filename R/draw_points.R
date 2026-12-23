@@ -22,12 +22,13 @@ draw_points <- function(
   colour = mapgl::get_column(".colour"),
   stroke = mapgl::get_column(".stroke"),
   label_offset = 1,
-  ...
+  ...,
+  call = rlang::caller_env()
 ) {
   if (is.numeric(radius) && length(radius) != 1) {
     cli::cli_abort(
       "{.arg radius} must be a single number.",
-      call = rlang::caller_env()
+      call = call
     )
   }
   shown <- palette[names(palette) %in% points$.class]
@@ -49,7 +50,7 @@ draw_points <- function(
         "location_code", ".class", ".colour", ".stroke", ".order",
         ".tooltip", ".popup"
       )),
-      dplyr::any_of(c("concentration", ".value", ".size"))
+      dplyr::any_of(c("concentration", ".value", ".size", ".step"))
     )
 
   # Small points are drawn over large ones.
@@ -134,7 +135,7 @@ legend_look <- function(...) {
 #' @noRd
 legend_heading <- function(title, subtitle = NULL) {
   title <- htmltools::htmlEscape(title)
-  if (is.null(subtitle)) {
+  if (is.null(subtitle) || subtitle == "") {
     return(title)
   }
   paste0(title, "<br><small>", htmltools::htmlEscape(subtitle), "</small>")

@@ -5,6 +5,7 @@ export(location_points)
 export(map_concentrations)
 export(map_exceedances)
 export(map_locations)
+export(map_timeslider)
 export(map_trends)
 export(mga_crs)
 importFrom(rlang,

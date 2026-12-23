@@ -88,12 +88,7 @@ map_concentrations <- function(
 ) {
   check_map_options(...)
   check_columns(data, CHEMISTRY_COLUMNS)
-  if (continuous && !is.null(breaks)) {
-    cli::cli_abort(
-      "{.arg breaks} splits the results into classes, so it cannot be used with
-       {.code continuous = TRUE}."
-    )
-  }
+  check_breaks(breaks, continuous)
   all_data <- with_text_codes(data)
   data <- filter_one_analyte(all_data, filter_analyte)
   measured <- dplyr::filter(data, !is.na(.data$concentration))
@@ -101,10 +96,69 @@ map_concentrations <- function(
   fraction <- one_fraction(measured)
 
   highest <- max_by_location(data, {{ round_col }}, round)
-  subtitle <- paste(c(fraction, round_label(highest)), collapse = ", ")
+  draw_concentrations(
+    dplyr::mutate(highest, .step = 1L),
+    data = data,
+    all_data = all_data,
+    unit = unit,
+    subtitle = c(fraction, round_label(highest)),
+    breaks = breaks,
+    coords = coords,
+    crs = crs,
+    radius = radius,
+    colours = colours,
+    continuous = continuous,
+    log_scale = log_scale,
+    show_no_results = show_no_results,
+    labels = labels,
+    style = style,
+    ...
+  )
+}
+
+#' @noRd
+check_breaks <- function(breaks, continuous, call = rlang::caller_env()) {
+  if (continuous && !is.null(breaks)) {
+    cli::cli_abort(
+      "{.arg breaks} splits the results into classes, so it cannot be used with
+       {.code continuous = TRUE}.",
+      call = call
+    )
+  }
+}
+
+#' Draw the highest results of one round or more, on one scale
+#'
+#' @param highest results from `max_by_location()`, with the `.step` of the
+#'   round each belongs to
+#' @param data,all_data the analyte's results, and those of every analyte
+#' @param subtitle parts of the legend subtitle
+#' @param steps the `.step` of each round, and the `.round` to name in popups
+#' @param ... further arguments to `draw_points()`
+#' @noRd
+draw_concentrations <- function(
+  highest,
+  data,
+  all_data,
+  unit,
+  subtitle,
+  breaks,
+  coords,
+  crs,
+  radius,
+  colours,
+  continuous,
+  log_scale,
+  show_no_results,
+  steps = dplyr::tibble(.step = 1L, .round = NA_character_),
+  ...,
+  call = rlang::caller_env()
+) {
   highest <- highest |>
     dplyr::arrange(dplyr::desc(.data$concentration)) |>
-    dplyr::distinct(.data$location_code, .keep_all = TRUE)
+    dplyr::distinct(.data$location_code, .data$.step, .keep_all = TRUE)
+  rounds <- steps$.round[match(highest$.step, steps$.step)]
+  subtitles <- \(...) paste(c(subtitle, ...), collapse = ", ")
 
   detected <- highest$detect_flag %in% "Y"
   continuous <- continuous &&
@@ -121,6 +175,7 @@ map_concentrations <- function(
   points <- highest |>
     dplyr::transmute(
       .data$location_code,
+      .data$.step,
       .data$concentration,
       .class = as.character(classes),
       .tooltip = paste0(.data$location_code, ": ", results),
@@ -128,7 +183,8 @@ map_concentrations <- function(
         popup_html(
           .data$location_code[[i]],
           popup_rows(c(
-            "Analyte" = data$chem_name[[1]],
+            "Analyte" = .env$data$chem_name[[1]],
+            "Round" = .env$rounds[[i]],
             "Highest result" = results[[i]],
             "Fraction" = fractions[[i]],
             "Sampled" = pluck_text(highest, "date", i),
@@ -141,7 +197,12 @@ map_concentrations <- function(
   title <- paste0(data$chem_name[[1]], " (", unit, ")")
   aesthetics <- list(radius = radius)
   if (continuous || sized) {
-    scale <- concentration_scale(highest$concentration, detected, log_scale)
+    scale <- concentration_scale(
+      highest$concentration,
+      detected,
+      log_scale,
+      call = call
+    )
     points$.value <- scale$value
   }
   if (sized) {
@@ -149,13 +210,13 @@ map_concentrations <- function(
     aesthetics <- size_aesthetics(scale$limits, sort(radius))
   }
   if (continuous) {
-    ramp <- concentration_ramp(colours, 5)
+    ramp <- concentration_ramp(colours, 5, call = call)
     unscaled <- c(
       rlang::set_names(HOLLOW_COLOUR, NON_DETECT),
       if (show_no_results) rlang::set_names(NO_RESULTS_COLOUR, NO_RESULTS)
     )
     if (is_named(colours)) {
-      unscaled <- replace_colours(unscaled, colours)
+      unscaled <- replace_colours(unscaled, colours, call = call)
     }
     aesthetics <- c(
       aesthetics,
@@ -165,13 +226,19 @@ map_concentrations <- function(
   } else {
     palette <- concentration_palette(
       c(levels(classes), if (show_no_results) NO_RESULTS),
-      colours
+      colours,
+      call = call
     )
   }
 
   if (show_no_results) {
-    points <- location_points(all_data, coords = coords, crs = crs) |>
-      dplyr::left_join(points, by = "location_code") |>
+    locations <- location_points(all_data, coords = coords, crs = crs)
+    points <- locations |>
+      dplyr::inner_join(
+        tidyr::expand_grid(location_code = locations$location_code, steps),
+        by = "location_code"
+      ) |>
+      dplyr::left_join(points, by = c("location_code", ".step")) |>
       fill_no_results(smallest = if (sized) scale$limits[[1]])
   } else {
     points <- location_points(highest, coords = coords %||% data, crs = crs) |>
@@ -182,11 +249,10 @@ map_concentrations <- function(
     palette = palette,
     hollow = NON_DETECT,
     legend_title = if (!continuous) title,
-    legend_subtitle = subtitle,
-    labels = labels,
-    style = style,
+    legend_subtitle = subtitles(),
     !!!aesthetics,
-    ...
+    ...,
+    call = call
   ))
 
   if (continuous) {
@@ -196,7 +262,7 @@ map_concentrations <- function(
         ramp,
         title = legend_heading(
           title,
-          paste0(subtitle, if (log_scale) ", log scale")
+          subtitles(if (log_scale) "log scale")
         ),
         unscaled = unscaled[names(unscaled) %in% points$.class]
       )
@@ -350,8 +416,8 @@ fill_no_results <- function(points, smallest = NULL) {
       ),
       .popup = dplyr::coalesce(
         .data$.popup,
-        purrr::map_chr(.data$location_code, \(x) {
-          popup_html(x, subtitle = NO_RESULTS)
+        purrr::map2_chr(.data$location_code, .data$.round, \(x, round) {
+          popup_html(x, popup_rows(c("Round" = round)), subtitle = NO_RESULTS)
         })
       ),
       .class = dplyr::coalesce(.data$.class, NO_RESULTS)
