@@ -13,6 +13,7 @@ map_trends(
   radius = 9,
   style = NULL,
   colours = NULL,
+  chart = TRUE,
   ...
 )
 }
@@ -47,6 +48,8 @@ Decreasing.
 some.
 }}
 
+\item{chart}{show a timeseries chart in each popup. Default \code{TRUE}.}
+
 \item{...}{further arguments to \code{\link[mapgl:maplibre]{mapgl::maplibre()}}, e.g. \code{height}, or
 \code{bounds}, \code{center} and \code{zoom} to replace the default view.}
 }
@@ -60,6 +63,12 @@ analyte. The coordinates are taken from the results nested in its \code{data}
 column unless \code{coords} is given.
 }
 \details{
+Click a location for its statistics and a chart of the results tested. They
+are charted as reported, whatever \code{lor_multiplier} the test used, with
+non-detects hollow. Hover over a point for its date and result. The chart
+needs the \code{data} column, with its results in \code{concentration} and their dates
+in \code{date} or \code{sampled_date_time}.
+
 A trend tested on dissolved and other results together is an error. Filter
 \code{fraction} before running the test. This is read from the \code{data} column, so
 without it the fractions cannot be checked and a warning is given.

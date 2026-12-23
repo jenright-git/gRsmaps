@@ -4,6 +4,12 @@
 #' analyte. The coordinates are taken from the results nested in its `data`
 #' column unless `coords` is given.
 #'
+#' Click a location for its statistics and a chart of the results tested. They
+#' are charted as reported, whatever `lor_multiplier` the test used, with
+#' non-detects hollow. Hover over a point for its date and result. The chart
+#' needs the `data` column, with its results in `concentration` and their dates
+#' in `date` or `sampled_date_time`.
+#'
 #' A trend tested on dissolved and other results together is an error. Filter
 #' `fraction` before running the test. This is read from the `data` column, so
 #' without it the fractions cannot be checked and a warning is given.
@@ -12,6 +18,7 @@
 #' @param data tibble from [gRs::mann_kendall_test()].
 #' @param filter_analyte the `chem_name` to map. Only needed where `data`
 #'   holds more than one.
+#' @param chart show a timeseries chart in each popup. Default `TRUE`.
 #' @param colours optional colours for the trends. Any of:
 #'   * the name of a palette in [grDevices::hcl.pals()] or
 #'     [grDevices::palette.pals()], e.g. `"RdBu"`. It colours the increasing and
@@ -39,6 +46,7 @@ map_trends <- function(
   radius = 9,
   style = NULL,
   colours = NULL,
+  chart = TRUE,
   ...
 ) {
   check_map_options(...)
@@ -49,7 +57,7 @@ map_trends <- function(
   data <- data |>
     with_text_codes() |>
     filter_one_analyte(filter_analyte)
-  one_unit(data)
+  unit <- one_unit(data)
 
   if (is.null(coords)) {
     check_columns(data, "data")
@@ -68,6 +76,16 @@ map_trends <- function(
     ))
   }
 
+  charts <- purrr::map(seq_len(nrow(data)), \(i) {
+    if (chart && "data" %in% names(data)) {
+      trend_chart(
+        data$data[[i]],
+        unit = unit,
+        label = paste(data$chem_name[[i]], "at", data$location_code[[i]])
+      )
+    }
+  })
+
   trends <- data |>
     dplyr::transmute(
       .data$location_code,
@@ -83,7 +101,8 @@ map_trends <- function(
             "S-statistic" = pluck_text(.env$data, "S_statistic", i),
             "Samples" = pluck_text(.env$data, "n_samples", i)
           )),
-          subtitle = .data$.class[[i]]
+          subtitle = .data$.class[[i]],
+          chart = .env$charts[[i]]
         )
       })
     )

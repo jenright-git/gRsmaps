@@ -40,3 +40,19 @@ test_that("popups give the S-statistic", {
     )
   }
 })
+
+test_that("popups chart the results tested at the location", {
+  trends <- gRs::mann_kendall_test(phosphorus())
+  points <- drawn(map_trends(trends))
+  for (i in seq_len(nrow(points))) {
+    popup <- points$.popup[[i]]
+    expect_match(popup, paste("Phosphorus at", points$location_code[[i]]))
+    tested <- trends$data[[match(points$location_code[[i]], trends$location_code)]]
+    drawn_points <- gregexpr("class='grs-point'", popup)[[1]]
+    expect_length(drawn_points, nrow(tested))
+  }
+
+  plain <- drawn(map_trends(trends, chart = FALSE))
+  expect_no_match(plain$.popup, "<svg")
+  expect_match(plain$.popup, "Kendall", all = TRUE)
+})

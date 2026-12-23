@@ -150,9 +150,9 @@ padded_bounds <- function(points) {
   unname(c(box[1:2] - pad, box[3:4] + pad))
 }
 
-#' A popup: location, optional subtitle, then a table of rows
+#' A popup: location, optional subtitle and chart, then a table of rows
 #' @noRd
-popup_html <- function(title, rows = NULL, subtitle = NULL) {
+popup_html <- function(title, rows = NULL, subtitle = NULL, chart = NULL) {
   paste0(
     "<div style='font-size:12px;line-height:1.4'>",
     "<div style='font-size:14px;font-weight:600'>",
@@ -160,6 +160,7 @@ popup_html <- function(title, rows = NULL, subtitle = NULL) {
     if (!is.null(subtitle)) {
       paste0("<div>", htmltools::htmlEscape(subtitle), "</div>")
     },
+    chart,
     if (!is.null(rows)) paste0("<table>", rows, "</table>"),
     "</div>"
   )
