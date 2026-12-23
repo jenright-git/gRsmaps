@@ -18,6 +18,7 @@ Imports:
     grDevices,
     gRs,
     htmltools,
+    htmlwidgets,
     janitor,
     mapgl (>= 0.5.0),
     purrr,

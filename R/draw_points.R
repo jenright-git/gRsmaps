@@ -106,8 +106,13 @@ draw_points <- function(
         colors = unname(shown),
         patch_shape = "circle",
         position = "top-left",
-        style = legend_look()
-      )
+        style = legend_look(),
+        layer_id = c("locations", if (labels) "location-labels"),
+        interactive = length(shown) > 1,
+        filter_column = ".class",
+        filter_values = names(shown)
+      ) |>
+      htmlwidgets::onRender(LEGEND_DOUBLE_CLICK)
   }
 
   map |>
@@ -115,6 +120,28 @@ draw_points <- function(
     mapgl::add_fullscreen_control() |>
     mapgl::add_scale_control(position = "bottom-left")
 }
+
+# mapgl hides or shows a class when it is clicked. A double-click shows only
+# that class, or every class where it was already alone.
+LEGEND_DOUBLE_CLICK <- r"(function(el) {
+  const itemAt = (e) => e.target.closest('.legend-item[data-enabled]');
+  const isShown = (item) => item.dataset.enabled === 'true';
+  el.addEventListener('mouseover', (e) => {
+    const item = itemAt(e);
+    if (item) item.title = 'Click to hide or show. Double-click to show only this.';
+  });
+  el.addEventListener('dblclick', (e) => {
+    const item = itemAt(e);
+    if (!item) return;
+    e.stopPropagation();
+    const items = [...item.closest('.mapboxgl-legend')
+      .querySelectorAll('.legend-item[data-enabled]')];
+    const alone = items.every((x) => isShown(x) === (x === item));
+    items.forEach((x) => {
+      if (isShown(x) !== (alone || x === item)) x.click();
+    });
+  });
+})"
 
 #' An outline that shows around pale points
 #' @noRd

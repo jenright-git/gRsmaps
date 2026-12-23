@@ -81,7 +81,9 @@ where \code{radius} gives two. Default \code{FALSE} leaves them off the map.}
 }
 \value{
 A \code{maplibregl} htmlwidget. Add to it with other \pkg{mapgl}
-functions, or save it with \code{htmlwidgets::saveWidget()}.
+functions, or save it with \code{htmlwidgets::saveWidget()}. Where the legend
+lists classes, click one to hide or show its points, or double-click it to
+show only those.
 }
 \description{
 Colours each location by its highest result for one analyte in a monitoring
