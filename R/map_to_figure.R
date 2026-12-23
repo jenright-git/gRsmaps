@@ -6,8 +6,8 @@
 #'
 #' The map is saved as it was built, not as it was last panned, zoomed or
 #' filtered on screen. Set `bounds`, or `center` and `zoom`, in the `map_*()`
-#' function to change the view. Popups are not saved, and maps from
-#' [map_timeslider()] cannot be. The figure in a PDF is an image
+#' function to change the view. Popups are not saved, though [callouts()] are,
+#' and maps from [map_timeslider()] cannot be. The figure in a PDF is an image
 #' too, so `dpi` applies to both formats.
 #'
 #' Text and points print at the same size whatever the `dpi`. Give a larger
@@ -281,7 +281,8 @@ MAP_TIMEOUT <- 120
 
 HIDDEN_CONTROLS <- c(
   ".maplibregl-ctrl-group", ".maplibregl-ctrl-geocoder", ".layers-control",
-  ".mapgl-measurement-box", ".mapgl-coordinates-control", ".maptiler-ctrl"
+  ".mapgl-measurement-box", ".mapgl-coordinates-control", ".maptiler-ctrl",
+  ".gRsmaps-callout-close"
 )
 
 # Keeps the credit clear of the scale bar.
@@ -305,7 +306,7 @@ PREPARE_FIGURE <- r"(function(el) {
   });
 })"
 
-# Hides the controls, waits for the tiles and fonts, then looks for locations
+# Hides the controls, waits for the tiles, callouts and fonts, then looks for locations
 # under a legend.
 WAIT_FOR_MAP <- r"(new Promise((resolve) => {
   const css = document.createElement('style');
@@ -336,7 +337,7 @@ WAIT_FOR_MAP <- r"(new Promise((resolve) => {
       ...(el && el.mapError ? { error: el.mapError } : {})
     });
     if (map && map._initialStyleLoaded && map.loaded() &&
-      map.areTilesLoaded()) {
+      map.areTilesLoaded() && !(el.callouts && !el.callouts.placed)) {
       return document.fonts.ready.then(() => state(true));
     }
     if (Date.now() - start > %d) return state(false);

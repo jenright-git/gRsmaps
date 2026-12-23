@@ -47,8 +47,8 @@ bar and basemap credit. Buttons, such as the zoom control, are left out. Add a
 \details{
 The map is saved as it was built, not as it was last panned, zoomed or
 filtered on screen. Set \code{bounds}, or \code{center} and \code{zoom}, in the \verb{map_*()}
-function to change the view. Popups are not saved, and maps from
-\code{\link[=map_timeslider]{map_timeslider()}} cannot be. The figure in a PDF is an image
+function to change the view. Popups are not saved, though \code{\link[=callouts]{callouts()}} are,
+and maps from \code{\link[=map_timeslider]{map_timeslider()}} cannot be. The figure in a PDF is an image
 too, so \code{dpi} applies to both formats.
 
 Text and points print at the same size whatever the \code{dpi}. Give a larger

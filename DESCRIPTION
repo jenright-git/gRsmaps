@@ -21,6 +21,7 @@ Imports:
     htmltools,
     htmlwidgets,
     janitor,
+    jsonlite,
     mapgl (>= 0.5.0),
     png,
     purrr,
@@ -32,7 +33,6 @@ Imports:
     utils
 Suggests:
     chromote (>= 0.5.0),
-    jsonlite,
     testthat (>= 3.0.0),
     withr
 Remotes:
