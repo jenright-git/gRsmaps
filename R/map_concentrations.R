@@ -21,6 +21,24 @@
 #' @param breaks concentrations to split the colour classes at, e.g. a
 #'   guideline value. A class includes its upper break. Default `NULL` splits
 #'   the detections at their quartiles.
+#' @param colours optional colours for the classes. Any of:
+#'   * the name of a palette in [grDevices::hcl.pals()] or
+#'     [grDevices::palette.pals()], e.g. `"YlOrRd"`. Its darker end marks the
+#'     higher results.
+#'   * a vector of two or more hex codes or colour names, from low to high,
+#'     blended to suit the number of classes.
+#'   * a vector named by class as the legend shows it, e.g.
+#'     `c("Non-detect" = "grey80")`, to set only some.
+#' @param radius point radius in pixels. Give two, e.g. `c(5, 18)`, to size the
+#'   points from the lowest detection to the highest. Non-detects are drawn at
+#'   the smaller size, whatever their limit of reporting. The size legend can be
+#'   dragged off any points it covers.
+#' @param continuous colour the detections on a continuous scale, rather than in
+#'   classes. Default `FALSE`. Classes are still used where there are fewer than
+#'   two different detections to scale between.
+#' @param log_scale space a continuous colour scale and point sizes by the
+#'   logarithm of the concentration, so one high result does not hide the
+#'   differences between the rest. Default `TRUE`.
 #'
 #' @inherit map_locations return
 #' @export
@@ -32,7 +50,16 @@
 #'   gRs::gRs_data,
 #'   filter_analyte = "Phosphorus",
 #'   round = "2023-05",
-#'   breaks = c(0.01, 0.025)
+#'   breaks = c(0.01, 0.025),
+#'   colours = "YlOrRd"
+#' )
+#'
+#' # sized and coloured by concentration
+#' map_concentrations(
+#'   gRs::gRs_data,
+#'   filter_analyte = "Phosphorus",
+#'   radius = c(5, 18),
+#'   continuous = TRUE
 #' )
 map_concentrations <- function(
   data,
@@ -45,9 +72,18 @@ map_concentrations <- function(
   labels = TRUE,
   radius = 9,
   style = NULL,
+  colours = NULL,
+  continuous = FALSE,
+  log_scale = TRUE,
   ...
 ) {
   check_columns(data, CHEMISTRY_COLUMNS)
+  if (continuous && !is.null(breaks)) {
+    cli::cli_abort(
+      "{.arg breaks} splits the results into classes, so it cannot be used with
+       {.code continuous = TRUE}."
+    )
+  }
   data <- data |>
     with_text_codes() |>
     filter_one_analyte(filter_analyte)
@@ -62,13 +98,21 @@ map_concentrations <- function(
     dplyr::distinct(.data$location_code, .keep_all = TRUE)
 
   detected <- highest$detect_flag %in% "Y"
-  classes <- concentration_classes(highest$concentration, detected, breaks)
+  continuous <- continuous &&
+    dplyr::n_distinct(highest$concentration[detected]) > 1
+  sized <- is.numeric(radius) && length(radius) == 2
+  classes <- concentration_classes(
+    highest$concentration,
+    detected,
+    if (continuous) numeric() else breaks
+  )
   results <- format_result(highest)
   fractions <- fraction_names(highest)
 
   points <- highest |>
     dplyr::transmute(
       .data$location_code,
+      .data$concentration,
       .class = as.character(classes),
       .tooltip = paste0(.data$location_code, ": ", results),
       .popup = purrr::map_chr(seq_along(results), \(i) {
@@ -85,18 +129,178 @@ map_concentrations <- function(
       })
     )
 
-  location_points(highest, coords = coords %||% data, crs = crs) |>
-    dplyr::inner_join(points, by = "location_code") |>
-    draw_points(
-      palette = concentration_palette(levels(classes)),
-      hollow = NON_DETECT,
-      legend_title = paste0(data$chem_name[[1]], " (", unit, ")"),
-      legend_subtitle = subtitle,
-      labels = labels,
-      radius = radius,
-      style = style,
-      ...
+  title <- paste0(data$chem_name[[1]], " (", unit, ")")
+  aesthetics <- list(radius = radius)
+  if (continuous || sized) {
+    scale <- concentration_scale(highest$concentration, detected, log_scale)
+    points$.value <- scale$value
+  }
+  if (sized) {
+    points$.size <- dplyr::coalesce(scale$value, scale$limits[[1]])
+    aesthetics <- size_aesthetics(scale$limits, sort(radius))
+  }
+  if (continuous) {
+    ramp <- concentration_ramp(colours, 5)
+    hollow <- rlang::set_names(HOLLOW_COLOUR, NON_DETECT)
+    if (is_named(colours)) {
+      hollow <- replace_colours(hollow, colours)
+    }
+    aesthetics <- c(
+      aesthetics,
+      colour_aesthetics(scale$limits, ramp, hollow[[1]])
     )
+    palette <- c(hollow, "Detected" = ramp[[length(ramp)]])
+  } else {
+    palette <- concentration_palette(levels(classes), colours)
+  }
+
+  points <- location_points(highest, coords = coords %||% data, crs = crs) |>
+    dplyr::inner_join(points, by = "location_code")
+  map <- rlang::inject(draw_points(
+    points,
+    palette = palette,
+    hollow = NON_DETECT,
+    legend_title = if (!continuous) title,
+    legend_subtitle = subtitle,
+    labels = labels,
+    style = style,
+    !!!aesthetics,
+    ...
+  ))
+
+  if (continuous) {
+    map <- map |>
+      add_colour_legend(
+        scale,
+        ramp,
+        title = legend_heading(
+          title,
+          paste0(subtitle, if (log_scale) ", log scale")
+        ),
+        hollow = if (!all(detected)) hollow[[1]]
+      )
+  }
+  if (sized) {
+    map <- add_size_legend(map, scale, sort(radius), unit, log_scale)
+  }
+  map
+}
+
+#' Put detections on the scale colours and sizes are interpolated along
+#' @returns a list of `value`, `NA` for non-detects; its `limits`; and the
+#'   positions `at` which to label the legend, with their `labels`
+#' @noRd
+concentration_scale <- function(
+  concentration,
+  detected,
+  log_scale = TRUE,
+  call = rlang::caller_env()
+) {
+  value <- dplyr::if_else(detected, concentration, NA_real_)
+  if (log_scale) {
+    if (any(value <= 0, na.rm = TRUE)) {
+      cli::cli_abort(
+        c(
+          "Results of zero or less have no place on a log scale.",
+          "i" = "Set {.code log_scale = FALSE}."
+        ),
+        call = call
+      )
+    }
+    value <- log10(value)
+  }
+  if (all(is.na(value))) {
+    return(list(
+      value = value, limits = c(0, 1), at = numeric(), labels = character()
+    ))
+  }
+
+  limits <- range(value, na.rm = TRUE)
+  at <- unique(seq(limits[[1]], limits[[2]], length.out = 3))
+  # Interpolation needs two different limits.
+  if (length(at) == 1) {
+    limits[[1]] <- limits[[2]] - 1
+  }
+  list(
+    value = value,
+    limits = limits,
+    at = at,
+    labels = format_number(if (log_scale) 10^at else at)
+  )
+}
+
+#' Radius by concentration, with labels kept clear of the larger points
+#' @noRd
+size_aesthetics <- function(limits, radius) {
+  list(
+    radius = mapgl::interpolate(".size", values = limits, stops = radius),
+    label_offset = mapgl::interpolate(
+      ".size",
+      values = limits,
+      stops = (radius + 3) / 11
+    )
+  )
+}
+
+#' Colour by concentration, with non-detects hollow
+#' @noRd
+colour_aesthetics <- function(limits, ramp, hollow) {
+  values <- seq(limits[[1]], limits[[2]], length.out = length(ramp))
+  list(
+    colour = mapgl::interpolate(
+      ".value",
+      values = values,
+      stops = ramp,
+      na_color = hollow
+    ),
+    stroke = mapgl::interpolate(
+      ".value",
+      values = values,
+      stops = stroke_colour(ramp),
+      na_color = "#666666"
+    )
+  )
+}
+
+#' @param hollow colour of the non-detects, `NULL` where there are none
+#' @noRd
+add_colour_legend <- function(map, scale, ramp, title, hollow = NULL) {
+  if (!is.null(hollow)) {
+    title <- paste0(
+      title,
+      "<br><small><span style='display:inline-block;width:10px;height:10px;",
+      "border:1px solid #666666;border-radius:50%;background:", hollow,
+      "'></span> ", NON_DETECT, "</small>"
+    )
+  }
+  mapgl::add_continuous_legend(
+    map,
+    legend_title = title,
+    values = scale$labels,
+    colors = unname(ramp),
+    position = "top-left",
+    style = legend_look()
+  )
+}
+
+#' @noRd
+add_size_legend <- function(map, scale, radius, unit, log_scale) {
+  if (length(scale$at) == 0) {
+    return(map)
+  }
+  mapgl::add_categorical_legend(
+    map,
+    legend_title = legend_heading("Point size", if (log_scale) "log scale"),
+    values = htmltools::htmlEscape(paste(scale$labels, unit)),
+    colors = rep("#9c9c9c", length(scale$at)),
+    patch_shape = "circle",
+    sizes = 2 * stats::approx(scale$limits, radius, scale$at)$y,
+    position = "bottom-right",
+    margin_bottom = 35,
+    draggable = TRUE,
+    style = legend_look(),
+    add = TRUE
+  )
 }
 
 NON_DETECT <- "Non-detect"

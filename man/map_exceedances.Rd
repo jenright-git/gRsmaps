@@ -15,6 +15,7 @@ map_exceedances(
   labels = TRUE,
   radius = 9,
   style = NULL,
+  colours = NULL,
   ...
 )
 }
@@ -43,8 +44,19 @@ each location. Default \code{NULL}, which uses the coordinates in \code{data}.}
 
 \item{radius}{point radius in pixels.}
 
-\item{style}{basemap style. Default \code{NULL} uses the CARTO Positron basemap,
-which needs no API key.}
+\item{style}{basemap style, e.g. \code{basemap("satellite")}. Default \code{NULL} uses
+the CARTO Positron basemap, which needs no API key.}
+
+\item{colours}{optional colours for the classes. Any of:
+\itemize{
+\item the name of a palette in \code{\link[grDevices:hcl.pals]{grDevices::hcl.pals()}} or
+\code{\link[grDevices:palette.pals]{grDevices::palette.pals()}}, e.g. \code{"RdYlGn"}. It colours the first three
+classes above, and the others stay grey and hollow.
+\item a vector of four hex codes or colour names, for every class but
+"No results", in the order above.
+\item a vector named by class, e.g. \code{c("Within guideline" = "#008a17")}, to
+set only some.
+}}
 
 \item{...}{further arguments to \code{\link[mapgl:maplibre]{mapgl::maplibre()}}, e.g. \code{height}, or
 \code{bounds}, \code{center} and \code{zoom} to replace the default view.}
@@ -76,6 +88,7 @@ compared <- gRs::gRs_data |>
   dplyr::filter(chem_name == "Phosphorus") |>
   dplyr::mutate(criteria = 0.02)
 map_exceedances(compared)
+map_exceedances(compared, colours = c("Within guideline" = "#008a17"))
 
 \dontrun{
 chem <- gRs::data_processor("davLChem1_Chemistry.xlsx")

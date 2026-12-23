@@ -12,6 +12,7 @@ map_locations(
   labels = TRUE,
   radius = 8,
   style = NULL,
+  colours = NULL,
   ...
 )
 }
@@ -32,8 +33,13 @@ each location. Default \code{NULL}, which uses the coordinates in \code{data}.}
 
 \item{radius}{point radius in pixels.}
 
-\item{style}{basemap style. Default \code{NULL} uses the CARTO Positron basemap,
-which needs no API key.}
+\item{style}{basemap style, e.g. \code{basemap("satellite")}. Default \code{NULL} uses
+the CARTO Positron basemap, which needs no API key.}
+
+\item{colours}{optional colours for the values of \code{colour_col}, in
+alphabetical order. Either the name of a palette in \code{\link[grDevices:hcl.pals]{grDevices::hcl.pals()}}
+or \code{\link[grDevices:palette.pals]{grDevices::palette.pals()}}, or a vector of hex codes or colour names.
+Name the vector by value, e.g. \code{c(River = "#257de0")}, to set only some.}
 
 \item{...}{further arguments to \code{\link[mapgl:maplibre]{mapgl::maplibre()}}, e.g. \code{height}, or
 \code{bounds}, \code{center} and \code{zoom} to replace the default view.}
@@ -48,4 +54,9 @@ Map sampling locations
 \examples{
 map_locations(gRs::gRs_data)
 map_locations(gRs::gRs_data, colour_col = monitoring_zone)
+map_locations(
+  gRs::gRs_data,
+  colour_col = monitoring_zone,
+  colours = "Dark 2"
+)
 }

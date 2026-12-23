@@ -15,6 +15,9 @@ map_concentrations(
   labels = TRUE,
   radius = 9,
   style = NULL,
+  colours = NULL,
+  continuous = FALSE,
+  log_scale = TRUE,
   ...
 )
 }
@@ -41,10 +44,32 @@ each location. Default \code{NULL}, which uses the coordinates in \code{data}.}
 
 \item{labels}{show the location code beside each point. Default \code{TRUE}.}
 
-\item{radius}{point radius in pixels.}
+\item{radius}{point radius in pixels. Give two, e.g. \code{c(5, 18)}, to size the
+points from the lowest detection to the highest. Non-detects are drawn at
+the smaller size, whatever their limit of reporting. The size legend can be
+dragged off any points it covers.}
 
-\item{style}{basemap style. Default \code{NULL} uses the CARTO Positron basemap,
-which needs no API key.}
+\item{style}{basemap style, e.g. \code{basemap("satellite")}. Default \code{NULL} uses
+the CARTO Positron basemap, which needs no API key.}
+
+\item{colours}{optional colours for the classes. Any of:
+\itemize{
+\item the name of a palette in \code{\link[grDevices:hcl.pals]{grDevices::hcl.pals()}} or
+\code{\link[grDevices:palette.pals]{grDevices::palette.pals()}}, e.g. \code{"YlOrRd"}. Its darker end marks the
+higher results.
+\item a vector of two or more hex codes or colour names, from low to high,
+blended to suit the number of classes.
+\item a vector named by class as the legend shows it, e.g.
+\code{c("Non-detect" = "grey80")}, to set only some.
+}}
+
+\item{continuous}{colour the detections on a continuous scale, rather than in
+classes. Default \code{FALSE}. Classes are still used where there are fewer than
+two different detections to scale between.}
+
+\item{log_scale}{space a continuous colour scale and point sizes by the
+logarithm of the concentration, so one high result does not hide the
+differences between the rest. Default \code{TRUE}.}
 
 \item{...}{further arguments to \code{\link[mapgl:maplibre]{mapgl::maplibre()}}, e.g. \code{height}, or
 \code{bounds}, \code{center} and \code{zoom} to replace the default view.}
@@ -72,6 +97,15 @@ map_concentrations(
   gRs::gRs_data,
   filter_analyte = "Phosphorus",
   round = "2023-05",
-  breaks = c(0.01, 0.025)
+  breaks = c(0.01, 0.025),
+  colours = "YlOrRd"
+)
+
+# sized and coloured by concentration
+map_concentrations(
+  gRs::gRs_data,
+  filter_analyte = "Phosphorus",
+  radius = c(5, 18),
+  continuous = TRUE
 )
 }

@@ -21,6 +21,15 @@
 #' @param criteria_col name of the column holding the guideline value, matching
 #'   the `value_col` it was joined under. Can be given with or without quotes.
 #'   Default `criteria`.
+#' @param colours optional colours for the classes. Any of:
+#'   * the name of a palette in [grDevices::hcl.pals()] or
+#'     [grDevices::palette.pals()], e.g. `"RdYlGn"`. It colours the first three
+#'     classes above, and the others stay grey and hollow.
+#'   * a vector of four hex codes or colour names, for every class but
+#'     "No results", in the order above.
+#'   * a vector named by class, e.g. `c("Within guideline" = "#008a17")`, to
+#'     set only some.
+#' @param radius point radius in pixels.
 #'
 #' @inherit map_locations return
 #' @export
@@ -31,6 +40,7 @@
 #'   dplyr::filter(chem_name == "Phosphorus") |>
 #'   dplyr::mutate(criteria = 0.02)
 #' map_exceedances(compared)
+#' map_exceedances(compared, colours = c("Within guideline" = "#008a17"))
 #'
 #' \dontrun{
 #' chem <- gRs::data_processor("davLChem1_Chemistry.xlsx")
@@ -51,6 +61,7 @@ map_exceedances <- function(
   labels = TRUE,
   radius = 9,
   style = NULL,
+  colours = NULL,
   ...
 ) {
   criteria_name <- rlang::as_name(rlang::enquo(criteria_col))
@@ -124,7 +135,7 @@ map_exceedances <- function(
       })
     ) |>
     draw_points(
-      palette = exceedance_palette(),
+      palette = exceedance_palette(colours),
       hollow = "No results",
       legend_title = "Guideline exceedances",
       legend_subtitle = round_label(exceeded),

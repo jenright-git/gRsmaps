@@ -7,6 +7,7 @@
 #' @param palette named colours, one per class, in legend order
 #' @param hollow class drawn as a ring
 #' @param legend_title,legend_subtitle legend text; no title, no legend
+#' @param colour,stroke,radius,label_offset a value, or a mapgl expression
 #' @noRd
 draw_points <- function(
   points,
@@ -18,8 +19,17 @@ draw_points <- function(
   radius = 8,
   style = NULL,
   bounds = NULL,
+  colour = mapgl::get_column(".colour"),
+  stroke = mapgl::get_column(".stroke"),
+  label_offset = 1,
   ...
 ) {
+  if (is.numeric(radius) && length(radius) != 1) {
+    cli::cli_abort(
+      "{.arg radius} must be a single number.",
+      call = rlang::caller_env()
+    )
+  }
   shown <- palette[names(palette) %in% points$.class]
 
   # First in the legend is drawn on top.
@@ -27,7 +37,9 @@ draw_points <- function(
     dplyr::mutate(
       .colour = unname(palette[.data$.class]),
       .stroke = dplyr::if_else(
-        .data$.class %in% hollow, "#666666", "#ffffff"
+        .data$.class %in% hollow,
+        "#666666",
+        stroke_colour(.data$.colour)
       ),
       .order = -match(.data$.class, names(palette)),
       .tooltip = htmltools::htmlEscape(.data$.tooltip)
@@ -36,8 +48,14 @@ draw_points <- function(
       dplyr::all_of(c(
         "location_code", ".class", ".colour", ".stroke", ".order",
         ".tooltip", ".popup"
-      ))
+      )),
+      dplyr::any_of(c("concentration", ".value", ".size"))
     )
+
+  # Small points are drawn over large ones.
+  if (".size" %in% names(points)) {
+    points$.order <- -points$.size
+  }
 
   # Bounds would override a centre or zoom.
   if (!any(c("center", "zoom") %in% ...names())) {
@@ -52,9 +70,9 @@ draw_points <- function(
     mapgl::add_circle_layer(
       id = "locations",
       source = points,
-      circle_color = mapgl::get_column(".colour"),
+      circle_color = colour,
       circle_radius = radius,
-      circle_stroke_color = mapgl::get_column(".stroke"),
+      circle_stroke_color = stroke,
       circle_stroke_width = 1.5,
       circle_sort_key = mapgl::get_column(".order"),
       tooltip = ".tooltip",
@@ -70,7 +88,7 @@ draw_points <- function(
         text_font = list("Open Sans Regular"),
         text_size = 11,
         text_variable_anchor = c("top", "bottom", "right", "left"),
-        text_radial_offset = 1,
+        text_radial_offset = label_offset,
         text_color = "#191919",
         text_halo_color = "#ffffff",
         text_halo_width = 1.5
@@ -78,23 +96,14 @@ draw_points <- function(
   }
 
   if (!is.null(legend_title)) {
-    title <- htmltools::htmlEscape(legend_title)
-    if (!is.null(legend_subtitle)) {
-      title <- paste0(
-        title, "<br><small>", htmltools::htmlEscape(legend_subtitle), "</small>"
-      )
-    }
     map <- map |>
       mapgl::add_categorical_legend(
-        legend_title = title,
+        legend_title = legend_heading(legend_title, legend_subtitle),
         values = htmltools::htmlEscape(names(shown)),
         colors = unname(shown),
         patch_shape = "circle",
         position = "top-left",
-        style = mapgl::legend_style(
-          element_border_color = "#666666",
-          element_border_width = 1
-        )
+        style = legend_look()
       )
   }
 
@@ -102,6 +111,33 @@ draw_points <- function(
     mapgl::add_navigation_control() |>
     mapgl::add_fullscreen_control() |>
     mapgl::add_scale_control(position = "bottom-left")
+}
+
+#' An outline that shows around pale points
+#' @noRd
+stroke_colour <- function(colours) {
+  dplyr::if_else(lightness(colours) > 0.85, "#666666", "#ffffff")
+}
+
+#' Legends solid enough to read over imagery
+#' @noRd
+legend_look <- function(...) {
+  mapgl::legend_style(
+    background_color = "#ffffff",
+    background_opacity = 0.9,
+    element_border_color = "#666666",
+    element_border_width = 1,
+    ...
+  )
+}
+
+#' @noRd
+legend_heading <- function(title, subtitle = NULL) {
+  title <- htmltools::htmlEscape(title)
+  if (is.null(subtitle)) {
+    return(title)
+  }
+  paste0(title, "<br><small>", htmltools::htmlEscape(subtitle), "</small>")
 }
 
 #' Bounding box with room for the outer points and their labels
