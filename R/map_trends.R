@@ -4,6 +4,9 @@
 #' analyte. The coordinates are taken from the results nested in its `data`
 #' column unless `coords` is given.
 #'
+#' The legend shows all six trends, whether or not `data` has them, so maps of
+#' different analytes can be compared.
+#'
 #' Click a location for its statistics and a chart of the results tested. They
 #' are charted as reported, whatever `lor_multiplier` the test used, with
 #' non-detects hollow. Hover over a point for its date and result. The chart
@@ -107,11 +110,13 @@ map_trends <- function(
       })
     )
 
+  palette <- trend_palette(colours)
   location_points(data, coords = coords, crs = crs) |>
     dplyr::inner_join(trends, by = "location_code") |>
     draw_points(
-      palette = trend_palette(colours),
+      palette = palette,
       hollow = "Not calculated",
+      always = setdiff(names(palette), "Not calculated"),
       legend_title = data$chem_name[[1]],
       legend_subtitle = paste(
         c(fraction, "Mann-Kendall trend"),

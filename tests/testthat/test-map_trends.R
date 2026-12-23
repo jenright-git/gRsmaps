@@ -56,3 +56,18 @@ test_that("popups chart the results tested at the location", {
   expect_no_match(plain$.popup, "<svg")
   expect_match(plain$.popup, "Kendall", all = TRUE)
 })
+
+test_that("the legend shows every trend, in its colour", {
+  trends <- gRs::mann_kendall_test(phosphorus())
+  one <- dplyr::filter(trends, trend == "Increasing")
+  legend <- legend_html(map_trends(one, colours = c(Stable = "#123456")))
+  palette <- trend_palette(c(Stable = "#123456"))[1:6]
+  for (i in seq_along(palette)) {
+    expect_match(legend, paste0(">", names(palette)[[i]], "<"), fixed = TRUE)
+    expect_match(legend, palette[[i]], fixed = TRUE)
+  }
+  expect_no_match(legend, "Not calculated")
+
+  one$trend <- NA
+  expect_match(legend_html(map_trends(one)), "Not calculated")
+})

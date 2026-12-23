@@ -6,6 +6,7 @@
 #'   `.popup`
 #' @param palette named colours, one per class, in legend order
 #' @param hollow class drawn as a ring
+#' @param always classes the legend shows even where no point has them
 #' @param legend_title,legend_subtitle legend text; no title, no legend
 #' @param colour,stroke,radius,label_offset a value, or a mapgl expression
 #' @noRd
@@ -13,6 +14,7 @@ draw_points <- function(
   points,
   palette,
   hollow = NULL,
+  always = NULL,
   legend_title = NULL,
   legend_subtitle = NULL,
   labels = TRUE,
@@ -31,7 +33,7 @@ draw_points <- function(
       call = call
     )
   }
-  shown <- palette[names(palette) %in% points$.class]
+  shown <- palette[names(palette) %in% c(points$.class, always)]
 
   # First in the legend is drawn on top.
   points <- points |>

@@ -63,6 +63,9 @@ analyte. The coordinates are taken from the results nested in its \code{data}
 column unless \code{coords} is given.
 }
 \details{
+The legend shows all six trends, whether or not \code{data} has them, so maps of
+different analytes can be compared.
+
 Click a location for its statistics and a chart of the results tested. They
 are charted as reported, whatever \code{lor_multiplier} the test used, with
 non-detects hollow. Hover over a point for its date and result. The chart
