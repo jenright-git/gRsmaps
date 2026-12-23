@@ -12,3 +12,10 @@ drawn <- function(map) {
 }
 
 legend_html <- function(map) paste(unlist(map$x$legend_html), collapse = "")
+
+skip_if_no_browser <- function() {
+  skip_on_cran()
+  skip_if_offline("basemaps.cartocdn.com")
+  skip_if_not_installed("chromote")
+  skip_if(is.null(suppressMessages(chromote::find_chrome())), "No browser")
+}

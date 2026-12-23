@@ -82,7 +82,8 @@ at the smaller size where \code{radius} gives two.}
 }
 \value{
 A \code{maplibregl} htmlwidget. Add to it with other \pkg{mapgl}
-functions, or save it with \code{htmlwidgets::saveWidget()}. Drag a legend by its
+functions, save it as a web page with \code{htmlwidgets::saveWidget()}, or as a
+figure for a report with \code{\link[=map_to_figure]{map_to_figure()}}. Drag a legend by its
 title to move it. Where it lists classes, click one to hide or show its
 points, or double-click it to show only those.
 }

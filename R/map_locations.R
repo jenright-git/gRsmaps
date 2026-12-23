@@ -16,7 +16,8 @@
 #'   `bounds`, `center` and `zoom` to replace the default view.
 #'
 #' @returns A `maplibregl` htmlwidget. Add to it with other \pkg{mapgl}
-#'   functions, or save it with `htmlwidgets::saveWidget()`. Drag a legend by its
+#'   functions, save it as a web page with `htmlwidgets::saveWidget()`, or as a
+#'   figure for a report with [map_to_figure()]. Drag a legend by its
 #'   title to move it. Where it lists classes, click one to hide or show its
 #'   points, or double-click it to show only those.
 #' @export
