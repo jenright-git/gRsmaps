@@ -377,6 +377,7 @@ add_colour_legend <- function(map, scale, ramp, title, unscaled) {
     values = scale$labels,
     colors = unname(ramp),
     position = "top-left",
+    draggable = TRUE,
     style = legend_look()
   )
 }

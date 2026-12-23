@@ -106,6 +106,7 @@ draw_points <- function(
         colors = unname(shown),
         patch_shape = "circle",
         position = "top-left",
+        draggable = TRUE,
         style = legend_look(),
         layer_id = c("locations", if (labels) "location-labels"),
         interactive = length(shown) > 1,

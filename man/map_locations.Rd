@@ -46,9 +46,9 @@ Name the vector by value, e.g. \code{c(River = "#257de0")}, to set only some.}
 }
 \value{
 A \code{maplibregl} htmlwidget. Add to it with other \pkg{mapgl}
-functions, or save it with \code{htmlwidgets::saveWidget()}. Where the legend
-lists classes, click one to hide or show its points, or double-click it to
-show only those.
+functions, or save it with \code{htmlwidgets::saveWidget()}. Drag a legend by its
+title to move it. Where it lists classes, click one to hide or show its
+points, or double-click it to show only those.
 }
 \description{
 Map sampling locations

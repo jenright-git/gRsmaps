@@ -17,3 +17,14 @@ test_that("a legend of one class has nothing to filter", {
   expect_match(legend_html(map), "River")
   expect_null(map$x$legend_interactivity)
 })
+
+test_that("every legend can be moved", {
+  movable <- \(map) lengths(regmatches(
+    legend_html(map),
+    gregexpr('data-draggable="true"', legend_html(map), fixed = TRUE)
+  ))
+  expect_equal(movable(map_concentrations(phosphorus())), 1)
+  # the colour and point size legends
+  both <- map_concentrations(phosphorus(), radius = c(5, 18), continuous = TRUE)
+  expect_equal(movable(both), 2)
+})
