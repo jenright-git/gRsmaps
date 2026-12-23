@@ -64,6 +64,7 @@ map_exceedances <- function(
   colours = NULL,
   ...
 ) {
+  check_map_options(...)
   criteria_name <- rlang::as_name(rlang::enquo(criteria_col))
   check_columns(data, c(CHEMISTRY_COLUMNS, criteria_name))
   if (dplyr::n_distinct(data[["criteria_set"]]) > 1) {

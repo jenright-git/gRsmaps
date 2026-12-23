@@ -22,6 +22,55 @@ check_columns <- function(
   invisible(data)
 }
 
+# Options of a MapLibre map that mapgl::maplibre() passes on.
+MAP_OPTIONS <- c(
+  "anisotropicFilterPitch", "attributionControl", "bearingSnap", "boxZoom",
+  "cancelPendingTileRequestsWhileZooming", "canvasContextAttributes",
+  "centerClampedToGround", "clickTolerance", "cooperativeGestures",
+  "crossSourceCollisions", "doubleClickZoom", "dragPan", "dragRotate",
+  "elevation", "experimentalZoomLevelsToOverscale", "fadeDuration",
+  "fitBoundsOptions", "hash", "interactive", "keyboard", "locale",
+  "localIdeographFontFamily", "logoPosition", "maplibreLogo", "maxBounds",
+  "maxCanvasSize", "maxPitch", "maxTileCacheSize", "maxTileCacheZoomLevels",
+  "maxZoom", "minPitch", "minZoom", "pitchWithRotate", "reduceMotion",
+  "refreshExpiredTiles", "renderWorldCopies", "roll", "rollEnabled",
+  "scrollZoom", "touchPitch", "touchZoomRotate", "trackResize",
+  "transformCameraUpdate", "transformConstrain", "transformRequest",
+  "validateStyle", "zoomSnap"
+)
+
+#' Stop at arguments mapgl would ignore, such as a misspelt name
+#' @noRd
+check_map_options <- function(
+  ...,
+  arguments = rlang::fn_fmls_names(rlang::caller_fn()),
+  call = rlang::caller_env()
+) {
+  given <- names(rlang::enquos(...))
+  if (any(given == "")) {
+    cli::cli_abort("Arguments in {.arg ...} must be named.", call = call)
+  }
+  options <- c(rlang::fn_fmls_names(mapgl::maplibre), MAP_OPTIONS)
+  unknown <- setdiff(given, options)
+  if (length(unknown) == 0) {
+    return(invisible())
+  }
+
+  known <- setdiff(c(arguments, options), "...")
+  hints <- purrr::map_chr(unknown, \(name) {
+    distance <- utils::adist(name, known, ignore.case = TRUE)
+    if (min(distance) <= 2) known[[which.min(distance)]] else NA_character_
+  })
+  hints <- unique(hints[!is.na(hints)])
+  cli::cli_abort(
+    c(
+      "Unknown argument{?s}: {.arg {unknown}}.",
+      "i" = if (length(hints) > 0) "Did you mean {.arg {hints}}?"
+    ),
+    call = call
+  )
+}
+
 #' Location codes as text, so 101 and "101" are the same location
 #' @noRd
 code_text <- function(x) {

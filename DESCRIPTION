@@ -24,7 +24,8 @@ Imports:
     rlang,
     sf,
     stats,
-    tidyr
+    tidyr,
+    utils
 Suggests:
     jsonlite,
     testthat (>= 3.0.0)

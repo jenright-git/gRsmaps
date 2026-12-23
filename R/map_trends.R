@@ -41,6 +41,7 @@ map_trends <- function(
   colours = NULL,
   ...
 ) {
+  check_map_options(...)
   check_columns(
     data,
     c("location_code", "chem_name", "trend", "p_value", "tau_statistic")

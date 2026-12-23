@@ -77,6 +77,7 @@ map_concentrations <- function(
   log_scale = TRUE,
   ...
 ) {
+  check_map_options(...)
   check_columns(data, CHEMISTRY_COLUMNS)
   if (continuous && !is.null(breaks)) {
     cli::cli_abort(

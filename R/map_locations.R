@@ -38,6 +38,7 @@ map_locations <- function(
   colours = NULL,
   ...
 ) {
+  check_map_options(...)
   check_columns(data, "location_code")
   data <- with_text_codes(data)
   points <- location_points(data, coords = coords, crs = crs)
