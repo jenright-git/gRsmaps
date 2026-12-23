@@ -39,6 +39,9 @@
 #' @param log_scale space a continuous colour scale and point sizes by the
 #'   logarithm of the concentration, so one high result does not hide the
 #'   differences between the rest. Default `TRUE`.
+#' @param show_no_results also show the locations in `data` with no result for
+#'   the analyte in the round, as grey points. They are drawn at the smaller size
+#'   where `radius` gives two. Default `FALSE` leaves them off the map.
 #'
 #' @inherit map_locations return
 #' @export
@@ -61,6 +64,11 @@
 #'   radius = c(5, 18),
 #'   continuous = TRUE
 #' )
+#'
+#' # LOC_01 was not sampled in the latest round
+#' gRs::gRs_data |>
+#'   dplyr::filter(location_code != "LOC_01" | monitoring_round != "2024-02") |>
+#'   map_concentrations(filter_analyte = "Phosphorus", show_no_results = TRUE)
 map_concentrations <- function(
   data,
   filter_analyte = NULL,
@@ -75,6 +83,7 @@ map_concentrations <- function(
   colours = NULL,
   continuous = FALSE,
   log_scale = TRUE,
+  show_no_results = FALSE,
   ...
 ) {
   check_map_options(...)
@@ -85,9 +94,8 @@ map_concentrations <- function(
        {.code continuous = TRUE}."
     )
   }
-  data <- data |>
-    with_text_codes() |>
-    filter_one_analyte(filter_analyte)
+  all_data <- with_text_codes(data)
+  data <- filter_one_analyte(all_data, filter_analyte)
   measured <- dplyr::filter(data, !is.na(.data$concentration))
   unit <- one_unit(measured)
   fraction <- one_fraction(measured)
@@ -142,21 +150,33 @@ map_concentrations <- function(
   }
   if (continuous) {
     ramp <- concentration_ramp(colours, 5)
-    hollow <- rlang::set_names(HOLLOW_COLOUR, NON_DETECT)
+    unscaled <- c(
+      rlang::set_names(HOLLOW_COLOUR, NON_DETECT),
+      if (show_no_results) rlang::set_names(NO_RESULTS_COLOUR, NO_RESULTS)
+    )
     if (is_named(colours)) {
-      hollow <- replace_colours(hollow, colours)
+      unscaled <- replace_colours(unscaled, colours)
     }
     aesthetics <- c(
       aesthetics,
-      colour_aesthetics(scale$limits, ramp, hollow[[1]])
+      colour_aesthetics(scale$limits, ramp, unscaled)
     )
-    palette <- c(hollow, "Detected" = ramp[[length(ramp)]])
+    palette <- c(unscaled, "Detected" = ramp[[length(ramp)]])
   } else {
-    palette <- concentration_palette(levels(classes), colours)
+    palette <- concentration_palette(
+      c(levels(classes), if (show_no_results) NO_RESULTS),
+      colours
+    )
   }
 
-  points <- location_points(highest, coords = coords %||% data, crs = crs) |>
-    dplyr::inner_join(points, by = "location_code")
+  if (show_no_results) {
+    points <- location_points(all_data, coords = coords, crs = crs) |>
+      dplyr::left_join(points, by = "location_code") |>
+      fill_no_results(smallest = if (sized) scale$limits[[1]])
+  } else {
+    points <- location_points(highest, coords = coords %||% data, crs = crs) |>
+      dplyr::inner_join(points, by = "location_code")
+  }
   map <- rlang::inject(draw_points(
     points,
     palette = palette,
@@ -178,7 +198,7 @@ map_concentrations <- function(
           title,
           paste0(subtitle, if (log_scale) ", log scale")
         ),
-        hollow = if (!all(detected)) hollow[[1]]
+        unscaled = unscaled[names(unscaled) %in% points$.class]
       )
   }
   if (sized) {
@@ -243,16 +263,17 @@ size_aesthetics <- function(limits, radius) {
   )
 }
 
-#' Colour by concentration, with non-detects hollow
+#' Colour by concentration
+#' @param unscaled colours of the non-detects and, optionally, "No results"
 #' @noRd
-colour_aesthetics <- function(limits, ramp, hollow) {
+colour_aesthetics <- function(limits, ramp, unscaled) {
   values <- seq(limits[[1]], limits[[2]], length.out = length(ramp))
-  list(
+  aesthetics <- list(
     colour = mapgl::interpolate(
       ".value",
       values = values,
       stops = ramp,
-      na_color = hollow
+      na_color = unscaled[[NON_DETECT]]
     ),
     stroke = mapgl::interpolate(
       ".value",
@@ -261,19 +282,29 @@ colour_aesthetics <- function(limits, ramp, hollow) {
       na_color = "#666666"
     )
   )
+  if (!NO_RESULTS %in% names(unscaled)) {
+    return(aesthetics)
+  }
+
+  # Neither has a value, so they are told apart by class.
+  grey <- unscaled[[NO_RESULTS]]
+  absent <- list("==", mapgl::get_column(".class"), NO_RESULTS)
+  list(
+    colour = list("case", absent, grey, aesthetics$colour),
+    stroke = list("case", absent, stroke_colour(grey), aesthetics$stroke)
+  )
 }
 
-#' @param hollow colour of the non-detects, `NULL` where there are none
+#' @param unscaled named colours of the points that are off the scale
 #' @noRd
-add_colour_legend <- function(map, scale, ramp, title, hollow = NULL) {
-  if (!is.null(hollow)) {
-    title <- paste0(
-      title,
-      "<br><small><span style='display:inline-block;width:10px;height:10px;",
-      "border:1px solid #666666;border-radius:50%;background:", hollow,
-      "'></span> ", NON_DETECT, "</small>"
-    )
-  }
+add_colour_legend <- function(map, scale, ramp, title, unscaled) {
+  swatches <- paste0(
+    "<br><small><span style='display:inline-block;width:10px;height:10px;",
+    "border:1px solid #666666;border-radius:50%;background:", unscaled,
+    "'></span> ", names(unscaled), "</small>",
+    recycle0 = TRUE
+  )
+  title <- paste(c(title, swatches), collapse = "")
   mapgl::add_continuous_legend(
     map,
     legend_title = title,
@@ -293,7 +324,7 @@ add_size_legend <- function(map, scale, radius, unit, log_scale) {
     map,
     legend_title = legend_heading("Point size", if (log_scale) "log scale"),
     values = htmltools::htmlEscape(paste(scale$labels, unit)),
-    colors = rep("#9c9c9c", length(scale$at)),
+    colors = rep("#4d4d4d", length(scale$at)),
     patch_shape = "circle",
     sizes = 2 * stats::approx(scale$limits, radius, scale$at)$y,
     position = "bottom-right",
@@ -305,6 +336,31 @@ add_size_legend <- function(map, scale, radius, unit, log_scale) {
 }
 
 NON_DETECT <- "Non-detect"
+NO_RESULTS <- "No results"
+
+#' Describe the locations that were joined to no result
+#' @param smallest the `.size` to give them, where points are sized
+#' @noRd
+fill_no_results <- function(points, smallest = NULL) {
+  points <- points |>
+    dplyr::mutate(
+      .tooltip = dplyr::coalesce(
+        .data$.tooltip,
+        paste0(.data$location_code, ": ", NO_RESULTS)
+      ),
+      .popup = dplyr::coalesce(
+        .data$.popup,
+        purrr::map_chr(.data$location_code, \(x) {
+          popup_html(x, subtitle = NO_RESULTS)
+        })
+      ),
+      .class = dplyr::coalesce(.data$.class, NO_RESULTS)
+    )
+  if (!is.null(smallest)) {
+    points$.size <- dplyr::coalesce(points$.size, smallest)
+  }
+  points
+}
 
 #' Class each concentration for colouring
 #' @returns a factor, non-detects first

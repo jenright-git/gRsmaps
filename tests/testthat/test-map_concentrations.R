@@ -192,3 +192,52 @@ test_that("unusable combinations are errors", {
   expect_error(map_concentrations(data, radius = c(1, 2, 3)), "single number")
   expect_error(map_locations(data, radius = c(5, 15)), "single number")
 })
+
+test_that("locations with no result in the round are shown when asked", {
+  data <- dplyr::bind_rows(
+    zinc(c(1, 10, 100), c("Y", "Y", "N")),
+    # sampled earlier, and sampled for something else
+    dplyr::mutate(
+      zinc(1:4)[4, ],
+      monitoring_round = "R0",
+      date = as.Date("2024-01-01")
+    ),
+    dplyr::mutate(zinc(1:5)[5, ], chem_name = "Lead")
+  )
+  absent <- \(...) {
+    map <- map_concentrations(data, "Zinc", show_no_results = TRUE, ...)
+    points <- drawn(map)
+    expect_setequal(points$location_code, LETTERS[1:5])
+    points <- points[points$.class == "No results", ]
+    expect_setequal(points$location_code, c("D", "E"))
+    expect_setequal(points$.tooltip, c("D: No results", "E: No results"))
+    expect_match(legend_html(map), "Non-detect.*No results")
+    list(map = map, points = points)
+  }
+
+  classed <- absent()
+  expect_equal(unique(classed$points$.colour), NO_RESULTS_COLOUR)
+
+  scaled <- absent(radius = c(5, 15), continuous = TRUE)
+  expect_equal(scaled$points$.size, c(0, 0))
+  colour <- paint(scaled$map, "circle-color")
+  expect_equal(colour[[2]], list("==", list("get", ".class"), "No results"))
+  expect_equal(colour[[3]], NO_RESULTS_COLOUR)
+
+  recoloured <- absent(colours = c("No results" = "black"))
+  expect_equal(unique(recoloured$points$.colour), "#000000")
+
+  hidden <- map_concentrations(data, "Zinc")
+  expect_setequal(drawn(hidden)$location_code, LETTERS[1:3])
+  expect_no_match(legend_html(hidden), "No results")
+})
+
+test_that("showing no results changes nothing where every location has one", {
+  shown <- map_concentrations(phosphorus(), show_no_results = TRUE)
+  hidden <- map_concentrations(phosphorus())
+  expect_equal(
+    dplyr::arrange(drawn(shown), location_code),
+    dplyr::arrange(drawn(hidden), location_code)
+  )
+  expect_no_match(legend_html(shown), "No results")
+})

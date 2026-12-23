@@ -18,6 +18,7 @@ map_concentrations(
   colours = NULL,
   continuous = FALSE,
   log_scale = TRUE,
+  show_no_results = FALSE,
   ...
 )
 }
@@ -71,6 +72,10 @@ two different detections to scale between.}
 logarithm of the concentration, so one high result does not hide the
 differences between the rest. Default \code{TRUE}.}
 
+\item{show_no_results}{also show the locations in \code{data} with no result for
+the analyte in the round, as grey points. They are drawn at the smaller size
+where \code{radius} gives two. Default \code{FALSE} leaves them off the map.}
+
 \item{...}{further arguments to \code{\link[mapgl:maplibre]{mapgl::maplibre()}}, e.g. \code{height}, or
 \code{bounds}, \code{center} and \code{zoom} to replace the default view.}
 }
@@ -108,4 +113,9 @@ map_concentrations(
   radius = c(5, 18),
   continuous = TRUE
 )
+
+# LOC_01 was not sampled in the latest round
+gRs::gRs_data |>
+  dplyr::filter(location_code != "LOC_01" | monitoring_round != "2024-02") |>
+  map_concentrations(filter_analyte = "Phosphorus", show_no_results = TRUE)
 }

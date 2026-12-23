@@ -5,6 +5,7 @@ LOCATION_COLOURS <- c(
 )
 
 HOLLOW_COLOUR <- "#ffffff"
+NO_RESULTS_COLOUR <- "#b0b0b0"
 
 #' One colour per group, in order
 #' @noRd
@@ -94,7 +95,7 @@ concentration_palette <- function(
   colours = NULL,
   call = rlang::caller_env()
 ) {
-  bands <- setdiff(classes, NON_DETECT)
+  bands <- setdiff(classes, c(NON_DETECT, NO_RESULTS))
   ramp <- concentration_ramp(colours, length(bands), call = call)
   if (length(ramp) != length(bands)) {
     ramp <- grDevices::colorRampPalette(ramp, alpha = TRUE)(length(bands)) |>
@@ -102,7 +103,10 @@ concentration_palette <- function(
   }
   palette <- c(
     rlang::set_names(HOLLOW_COLOUR, NON_DETECT),
-    rlang::set_names(ramp, bands)
+    rlang::set_names(ramp, bands),
+    if (NO_RESULTS %in% classes) {
+      rlang::set_names(NO_RESULTS_COLOUR, NO_RESULTS)
+    }
   )
   if (is_named(colours)) {
     palette <- replace_colours(palette, colours, call = call)
